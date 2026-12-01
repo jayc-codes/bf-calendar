@@ -1,12 +1,13 @@
 BEGIN:VCALENDAR
 VERSION:2.0
-PRODID:-//trading//bf-calendar//EN
+PRODID:-//trading//bf-calendar 3.0.9.1//EN
+X-BF-VERSION:3.0.9.1
 CALSCALE:GREGORIAN
 METHOD:PUBLISH
 X-WR-CALNAME:BF Trading
 X-WR-CALDESC:When the BF strategy trades. Trading days carry the 09:30-10:
  30 ET fill window. Skipped days are all-day markers with the reason in the
-  description.
+  description. Roll-week markers are informational\, never a skipped day.
 X-WR-TIMEZONE:America/New_York
 REFRESH-INTERVAL;VALUE=DURATION:PT12H
 X-PUBLISHED-TTL:PT12H
@@ -3850,24 +3851,24 @@ TRANSP:TRANSPARENT
 SEQUENCE:0
 END:VEVENT
 BEGIN:VEVENT
-UID:bf-notrade-20271230@bf-calendar
+UID:bf-trade-20271230@bf-calendar
 DTSTAMP:20260901T000000Z
-DTSTART;VALUE=DATE:20271230
-DTEND;VALUE=DATE:20271231
-SUMMARY:No trade - beside New Year's Day
-DESCRIPTION:Beside a closure (day before New Year's Day). Thin\, excluded 
- from the backtest.
+DTSTART;TZID=America/New_York:20271230T093000
+DTEND;TZID=America/New_York:20271230T103000
+SUMMARY:Trading Window
+DESCRIPTION:BF fill window 09:30-10:30 ET. One trade per pair per session,
+  win lose or scratch.
 TRANSP:TRANSPARENT
 SEQUENCE:0
 END:VEVENT
 BEGIN:VEVENT
-UID:bf-notrade-20271231@bf-calendar
+UID:bf-trade-20271231@bf-calendar
 DTSTAMP:20260901T000000Z
-DTSTART;VALUE=DATE:20271231
-DTEND;VALUE=DATE:20280101
-SUMMARY:No trade - New Year's Day
-DESCRIPTION:New Year's Day: exchange holiday. The 09:30 ET cash open this 
- model is built on does not happen\; measured -0.231R against +0.599R.
+DTSTART;TZID=America/New_York:20271231T093000
+DTEND;TZID=America/New_York:20271231T103000
+SUMMARY:Trading Window
+DESCRIPTION:BF fill window 09:30-10:30 ET. One trade per pair per session,
+  win lose or scratch.
 TRANSP:TRANSPARENT
 SEQUENCE:0
 END:VEVENT
@@ -6730,6 +6731,156 @@ DTEND;TZID=America/New_York:20281229T103000
 SUMMARY:Trading Window
 DESCRIPTION:BF fill window 09:30-10:30 ET. One trade per pair per session,
   win lose or scratch.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20260907@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20260907
+DTEND;VALUE=DATE:20260912
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 09-26 rolls into 12-26
+  ahead of the 2026-09-18 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20261207@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20261207
+DTEND;VALUE=DATE:20261212
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 12-26 rolls into 03-27
+  ahead of the 2026-12-18 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20270308@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20270308
+DTEND;VALUE=DATE:20270313
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 03-27 rolls into 06-27
+  ahead of the 2027-03-19 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20270607@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20270607
+DTEND;VALUE=DATE:20270612
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 06-27 rolls into 09-27
+  ahead of the 2027-06-18 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20270906@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20270906
+DTEND;VALUE=DATE:20270911
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 09-27 rolls into 12-27
+  ahead of the 2027-09-17 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20271206@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20271206
+DTEND;VALUE=DATE:20271211
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 12-27 rolls into 03-28
+  ahead of the 2027-12-17 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20280306@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20280306
+DTEND;VALUE=DATE:20280311
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 03-28 rolls into 06-28
+  ahead of the 2028-03-17 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20280605@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20280605
+DTEND;VALUE=DATE:20280610
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 06-28 rolls into 09-28
+  ahead of the 2028-06-16 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20280904@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20280904
+DTEND;VALUE=DATE:20280909
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 09-28 rolls into 12-28
+  ahead of the 2028-09-15 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
+TRANSP:TRANSPARENT
+SEQUENCE:0
+END:VEVENT
+BEGIN:VEVENT
+UID:bf-roll-20281204@bf-calendar
+DTSTAMP:20260901T000000Z
+DTSTART;VALUE=DATE:20281204
+DTEND;VALUE=DATE:20281209
+SUMMARY:Roll week (quarterly)
+DESCRIPTION:Quarterly roll week: front-month volume migrates to the next c
+ ontract this week\, about eight days before expiry. 12-28 rolls into 03-29
+  ahead of the 2028-12-15 expiry Friday. The roll week is the weaker of the
+  quarterly weeks: +0.335R across the sample\, its out-of-sample half at +0
+ .149R against +0.50R for the other weeks. No gate drops it\, so this marke
+ r is informational. A market closure inside the week is still a closure.
 TRANSP:TRANSPARENT
 SEQUENCE:0
 END:VEVENT

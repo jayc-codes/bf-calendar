@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -43,7 +44,7 @@ WIN_END = (10, 30)
 CAL_NAME = "BF Trading"
 CAL_DESC = ("When the BF strategy trades. Trading days carry the 09:30-10:30 ET fill "
             "window. Skipped days are all-day markers with the reason in the "
-            "description.")
+            "description. Roll-week markers are informational, never a skipped day.")
 HORIZON_BACK_DAYS = 90
 FIRST_YEAR, LAST_YEAR = 2015, 2060
 MODES = ("live", "reason")
@@ -70,6 +71,34 @@ def observed(d: date) -> date:
     return d
 
 
+def new_years_day(y: int) -> date | None:
+    """The New Year's Day closure, or None: a Saturday 1 January observes nothing.
+
+    Every other holiday rolls a Saturday back to the Friday. New Year does not
+    cross the year boundary: 1 January 2028 is a Saturday and the NYSE prints no
+    closure that year, so Friday 31 December 2027 is a full session.
+    """
+    d = date(y, 1, 1)
+    if d.weekday() == 5:
+        return None
+    if d.weekday() == 6:
+        return d + timedelta(days=1)
+    return d
+
+
+def independence_half(y: int) -> date | None:
+    """The Independence Day half session, or None: it is 3 July itself.
+
+    4 July on a Saturday closes on the Friday, so 3 July IS that closure and the
+    year has no half session at all (2020, 2026, 2037). The old rule stepped one
+    day back from the observed closure and marked 2 July instead.
+    """
+    d = date(y, 7, 3)
+    if d.weekday() >= 5 or d == observed(date(y, 7, 4)):
+        return None
+    return d
+
+
 def good_friday(year: int) -> date:
     """Anonymous Gregorian computus, then back up two days from Easter Sunday."""
     a, b, c = year % 19, year // 100, year % 100
@@ -87,8 +116,7 @@ def good_friday(year: int) -> date:
 
 def closures(y: int) -> dict[date, str]:
     """Named NYSE/Nasdaq closures -- the C# BuildClosed set, with names for display."""
-    out = {
-        observed(date(y, 1, 1)): "New Year's Day",
+    out: dict[date, str] = {
         nth_weekday(y, 1, 0, 3): "Martin Luther King Jr Day",
         nth_weekday(y, 2, 0, 3): "Washington's Birthday",
         good_friday(y): "Good Friday",
@@ -98,6 +126,9 @@ def closures(y: int) -> dict[date, str]:
         nth_weekday(y, 11, 3, 4): "Thanksgiving",
         observed(date(y, 12, 25)): "Christmas",
     }
+    new_year = new_years_day(y)
+    if new_year is not None:
+        out[new_year] = "New Year's Day"
     if y >= 2022:
         out[observed(date(y, 6, 19))] = "Juneteenth"
     return out
@@ -114,14 +145,15 @@ def no_cash_open(y: int) -> dict[date, str]:
 def half_sessions(y: int) -> dict[date, str]:
     """13:15 ET early closes -- the C# BuildHalf set."""
     out: dict[date, str] = {}
-    july4 = observed(date(y, 7, 4))
-    if july4.weekday() < 5:
-        prior = july4 - timedelta(days=1)
-        if prior.weekday() < 5:
-            out[prior] = "day before Independence Day"
+    july3 = independence_half(y)
+    if july3 is not None:
+        out[july3] = "day before Independence Day"
     out[nth_weekday(y, 11, 3, 4) + timedelta(days=1)] = "day after Thanksgiving"
+    # 24 December only while it is a weekday AND is not the observed Christmas
+    # closure: when 25 December is a Saturday the Friday IS the closure (2021,
+    # 2027, 2032, 2038, 2049, 2055, 2060), so there is no session to close early.
     xmas_eve = date(y, 12, 24)
-    if xmas_eve.weekday() < 5:
+    if xmas_eve.weekday() < 5 and xmas_eve != observed(date(y, 12, 25)):
         out[xmas_eve] = "Christmas Eve"
     return out
 
@@ -138,6 +170,32 @@ def days_to_quarterly_expiry(day: date) -> int:
 def quarterly_month(day: date) -> str:
     d = day + timedelta(days=days_to_quarterly_expiry(day))
     return d.strftime("%b %Y")
+
+
+ROLL_MONTHS = (3, 6, 9, 12)
+ROLL_SUMMARY = "Roll week (quarterly)"
+
+
+def quarter_code(y: int, mo: int) -> str:
+    """The repo's MM-YY contract name, the form BFCalendar.FrontQuarterCode prints."""
+    return f"{mo:02d}-{y % 100:02d}"
+
+
+def roll_weeks(start: date, end: date) -> Iterator[tuple[date, date, date, str, str]]:
+    """Yield (monday, friday, expiry, expiring, rolling) per roll week inside the span.
+
+    The roll week is the Monday to Friday week BEFORE the week holding the third
+    Friday of Mar / Jun / Sep / Dec: front-month volume migrates to the next
+    quarterly contract across it, about eight days before that expiry Friday.
+    """
+    for y in range(start.year - 1, end.year + 2):
+        for mo in ROLL_MONTHS:
+            expiry = nth_weekday(y, mo, 4, 3)
+            monday = expiry - timedelta(days=expiry.weekday() + 7)
+            friday = monday + timedelta(days=4)
+            if start <= monday and friday <= end:
+                yield (monday, friday, expiry, quarter_code(y, mo),
+                       quarter_code(y + (mo == 12), (mo % 12) + 3))
 
 
 class Calendar:
@@ -236,8 +294,26 @@ END:STANDARD
 END:VTIMEZONE""".split("\n")
 
 
+def roll_event(stamp: str, monday: date, friday: date, expiry: date,
+               expiring: str, rolling: str) -> list[str]:
+    """One all-day informational marker for a quarterly roll week."""
+    desc = (f"Quarterly roll week: front-month volume migrates to the next contract "
+            f"this week, about eight days before expiry. {expiring} rolls into "
+            f"{rolling} ahead of the {expiry:%Y-%m-%d} expiry Friday. The roll week is "
+            f"the weaker of the quarterly weeks: +0.335R across the sample, its "
+            f"out-of-sample half at +0.149R against +0.50R for the other weeks. No gate "
+            f"drops it, so this marker is informational. A market closure inside the week "
+            f"is still a closure.")
+    return ["BEGIN:VEVENT", f"UID:bf-roll-{monday:%Y%m%d}@bf-calendar",
+            f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{monday:%Y%m%d}",
+            f"DTEND;VALUE=DATE:{friday + timedelta(days=1):%Y%m%d}",
+            f"SUMMARY:{ROLL_SUMMARY}", f"DESCRIPTION:{esc(desc)}",
+            "TRANSP:TRANSPARENT", "SEQUENCE:0", "END:VEVENT"]
+
+
 def build(start: date, end: date, mode: str = "live",
-          stamp: datetime | None = None) -> tuple[str, int, int]:
+          stamp: datetime | None = None,
+          roll_marks: bool = True) -> tuple[str, int, int]:
     cal = Calendar(range(start.year - 1, end.year + 2), mode)
     # DTSTAMP is derived from the window, not from the clock: a daily refresh then
     # produces byte-identical output, so the feed only commits when its CONTENT
@@ -247,7 +323,9 @@ def build(start: date, end: date, mode: str = "live",
     stamp = stamp.strftime("%Y%m%dT%H%M%SZ")
 
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
-             "PRODID:-//trading//bf-calendar//EN", "CALSCALE:GREGORIAN",
+             "PRODID:-//trading//bf-calendar 3.0.9.1//EN",
+             "X-BF-VERSION:3.0.9.1",
+             "CALSCALE:GREGORIAN",
              "METHOD:PUBLISH", f"X-WR-CALNAME:{CAL_NAME}",
              f"X-WR-CALDESC:{esc(CAL_DESC)}", f"X-WR-TIMEZONE:{TZID}",
              "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H",
@@ -279,6 +357,10 @@ def build(start: date, end: date, mode: str = "live",
                           f"DESCRIPTION:{esc(long_reason)}",
                           "TRANSP:TRANSPARENT", "SEQUENCE:0", "END:VEVENT"]
         d += timedelta(days=1)
+
+    if roll_marks:
+        for week in roll_weeks(start, end):
+            lines += roll_event(stamp, *week)
 
     lines.append("END:VCALENDAR")
     # ONE fold pass, at the end: folding a line that is already folded corrupts it.
@@ -342,6 +424,31 @@ def selftest() -> int:
         if cal.no_trade(pin) is None or reason.no_trade(pin) is None:
             fails.append(f"{pin} must be skipped in both modes")
 
+    # The two exchange-calendar rules corrected 2026-12-01. The golden sets above were
+    # dumped from the C# BEFORE that correction and cover a window where neither rule
+    # bites (1 January 2027 is a Friday), so they stay byte-identical; this block is the
+    # correction itself, pinned by hand against the NYSE's Holidays & Trading Hours page.
+    fixed = Calendar(range(2023, 2030), "live")
+    for pin, want_no_trade in ((date(2027, 12, 31), False), (date(2027, 12, 30), False),
+                               (date(2027, 12, 24), True), (date(2023, 1, 2), True)):
+        got = fixed.no_trade(pin) is not None
+        if got != want_no_trade:
+            fails.append(f"{pin}: no_trade={got}, want {want_no_trade}")
+    # A closure may never land on a weekend: an observance rule that rolled a Saturday
+    # holiday back past its Friday, or a Sunday one forward past its Monday, would file
+    # one here. This is the check the single 2028-01-01 pin could not make, because a
+    # Saturday 1 January was never mapped onto itself by any rule in the first place.
+    weekend_closed = sorted(d for y in range(FIRST_YEAR, LAST_YEAR + 1)
+                            for d in closures(y) if d.weekday() >= 5)
+    if weekend_closed:
+        fails.append(f"closure on a weekend: {weekend_closed[:5]}")
+    # 4 July 2026 is a Saturday, so 3 July is the closure and 2026 has NO Independence Day
+    # half session. 2 July is still skipped, but beside that closure, not as a half session.
+    if date(2026, 7, 2) in fixed.half:
+        fails.append("2026-07-02 is not a half session: 2026 has none, 3 July is the closure")
+    if date(2028, 7, 3) not in fixed.half:
+        fails.append("2028-07-03 must be an Independence Day half session")
+
     for f in fails:
         print("FAIL", f)
     print(f"selftest: {len(got_trade)} trading days, {len(got_skip)} skipped, "
@@ -358,6 +465,10 @@ def main() -> int:
                    help="live: the deployed decision (closures, half, beside). "
                         "reason: BFCalendar.NoTradeReason, which also drops Columbus/Veterans "
                         "and the expiry week (the flags the box has off).")
+    p.add_argument("--roll-marks", dest="roll_marks", action="store_true", default=True,
+                   help="emit the informational quarterly roll-week markers (default).")
+    p.add_argument("--no-roll-marks", dest="roll_marks", action="store_false",
+                   help="omit the roll-week markers.")
     p.add_argument("--selftest", action="store_true")
     a = p.parse_args()
 
@@ -370,11 +481,13 @@ def main() -> int:
     if a.end:
         end = datetime.strptime(a.end, "%Y-%m-%d").date()
 
-    ics, trade, no = build(start, end, a.mode)
+    ics, trade, no = build(start, end, a.mode, roll_marks=a.roll_marks)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(ics, encoding="utf-8", newline="")
     print(f"{out}: {trade + no} weekdays ({trade} Trading Window, {no} No trade)")
+    if a.roll_marks:
+        print(f"  {ics.count('UID:bf-roll-')} roll-week marker(s)")
     print(f"  {start} .. {end}, {WIN_START[0]:02d}:{WIN_START[1]:02d}-"
           f"{WIN_END[0]:02d}:{WIN_END[1]:02d} {TZID}, mode={a.mode}")
     return 0
